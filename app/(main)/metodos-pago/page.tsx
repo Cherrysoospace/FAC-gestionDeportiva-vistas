@@ -170,7 +170,7 @@ function PaymentMethodsContent() {
     const handleMineDelete = (item: FanPaymentMethod) => {
         confirmDialog({
             header: 'Eliminar método de pago propio',
-            message: `¿Eliminar "${item.alias}"? Si ya tiene apuestas asociadas no podrá eliminarse; puedes desactivarlo al editar.`,
+            message: `¿Eliminar "${item.alias}"? Si ya tiene apuestas o boletos asociados no podrá eliminarse; puedes desactivarlo al editar.`,
             icon: 'pi pi-exclamation-triangle',
             acceptLabel: 'Eliminar',
             rejectLabel: 'Cancelar',
@@ -266,7 +266,7 @@ function PaymentMethodsContent() {
                         ? 'Administra el catálogo del sistema y los medios de pago de tu billetera.'
                         : showCatalogSection
                           ? 'Administra el catálogo de medios de pago habilitados en el sistema.'
-                          : 'Registra y gestiona tus medios de pago para realizar apuestas.'
+                          : 'Registra y gestiona tus medios de pago para comprar boletos y realizar apuestas.'
                 }
                 breadcrumb={[{ label: 'Inicio', href: '/' }, { label: 'Métodos de pago' }]}
                 actions={
@@ -333,7 +333,7 @@ function PaymentMethodsContent() {
                                 <EmptyState
                                     icon="pi-wallet"
                                     title={mineActiveFilter !== null ? 'Ningún método coincide con el filtro.' : 'No tienes métodos de pago registrados.'}
-                                    description="Registra una tarjeta, cuenta PSE, billetera digital o cuenta bancaria para empezar a apostar."
+                                    description="Registra una tarjeta, cuenta PSE, billetera digital o cuenta bancaria para comprar boletos y apostar."
                                 />
                             }
                         >

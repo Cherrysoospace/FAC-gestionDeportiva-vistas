@@ -21,6 +21,11 @@ export const TICKET_PAYMENT_STATUS_SEVERITY: Record<TicketPaymentStatus, Exclude
     REJECTED: 'danger'
 };
 
+export const TICKET_PAYMENT_STATUS_OPTIONS = (Object.keys(TICKET_PAYMENT_STATUS_LABELS) as TicketPaymentStatus[]).map((status) => ({
+    label: TICKET_PAYMENT_STATUS_LABELS[status],
+    value: status
+}));
+
 export interface TicketFormValues {
     fanId: number | null;
     matchId: number | null;

@@ -38,6 +38,7 @@ import {
     canRetryTicketPayment,
     formatCurrencyCop,
     TICKET_PAYMENT_STATUS_LABELS,
+    TICKET_PAYMENT_STATUS_OPTIONS,
     TICKET_PAYMENT_STATUS_SEVERITY,
     TicketFormValues,
     toCreateTicketPayload,
@@ -47,7 +48,7 @@ import { TOURNAMENTS_VIEW_ENDPOINTS } from '@/lib/tournament-constants';
 import { formatDateTime } from '@/lib/tournament-labels';
 import { ActionResult } from '@/types/action';
 import { EndpointRequirement } from '@/types/security';
-import { Ticket, TicketPurchaseResponse } from '@/types/sports';
+import { Ticket, TicketPaymentStatus, TicketPurchaseResponse } from '@/types/sports';
 import TicketAvailabilityPanel from './components/TicketAvailabilityPanel';
 import TicketPurchaseDialog from './components/TicketPurchaseDialog';
 import { useTickets } from './hooks/useTickets';
@@ -107,12 +108,14 @@ function TicketsContent() {
 
     const [myTournamentId, setMyTournamentId] = useState<number | null>(null);
     const [myMatchId, setMyMatchId] = useState<number | null>(null);
+    const [myPaymentStatus, setMyPaymentStatus] = useState<TicketPaymentStatus | null>(null);
 
     const [adminCodeText, setAdminCodeText] = useState('');
     const [adminCode, setAdminCode] = useState('');
     const [adminTournamentId, setAdminTournamentId] = useState<number | null>(null);
     const [adminMatchId, setAdminMatchId] = useState<number | null>(null);
     const [adminFanId, setAdminFanId] = useState<number | null>(null);
+    const [adminPaymentStatus, setAdminPaymentStatus] = useState<TicketPaymentStatus | null>(null);
 
     const [dialog, setDialog] = useState<PurchaseDialogState>({
         visible: false,
@@ -164,11 +167,13 @@ function TicketsContent() {
             matchId: adminMatchId,
             fanId: adminFanId,
             tournamentId: adminTournamentId,
-            code: adminCode
+            code: adminCode,
+            paymentStatus: adminPaymentStatus
         },
         myFilters: {
             matchId: myMatchId,
-            tournamentId: myTournamentId
+            tournamentId: myTournamentId,
+            paymentStatus: myPaymentStatus
         }
     });
 
@@ -481,7 +486,7 @@ function TicketsContent() {
                     ) : (
                         <>
                             <div className="grid mb-2">
-                                <div className="col-12 md:col-6">
+                                <div className="col-12 md:col-4">
                                     <Dropdown
                                         value={myTournamentId}
                                         options={tournamentOptions}
@@ -492,7 +497,7 @@ function TicketsContent() {
                                         className="w-full"
                                     />
                                 </div>
-                                <div className="col-12 md:col-6">
+                                <div className="col-12 md:col-4">
                                     <Dropdown
                                         value={myMatchId}
                                         options={matchOptions}
@@ -500,6 +505,17 @@ function TicketsContent() {
                                         placeholder={canLoadMatches ? 'Todos los partidos' : 'Sin permiso para listar partidos'}
                                         disabled={!canLoadMatches}
                                         filter={matchOptions.length > 6}
+                                        showClear
+                                        className="w-full"
+                                    />
+                                </div>
+                                <div className="col-12 md:col-4">
+                                    <Dropdown
+                                        value={myPaymentStatus}
+                                        options={TICKET_PAYMENT_STATUS_OPTIONS}
+                                        onChange={(event) => setMyPaymentStatus((event.value as TicketPaymentStatus | null) ?? null)}
+                                        placeholder="Todos los estados de pago"
+                                        aria-label="Filtrar mis boletos por estado de pago"
                                         showClear
                                         className="w-full"
                                     />
@@ -514,7 +530,7 @@ function TicketsContent() {
                                 emptyMessage={
                                     <EmptyState
                                         icon="pi-ticket"
-                                        title={myTournamentId || myMatchId ? 'Ningún boleto coincide con los filtros.' : 'Aún no tienes boletos comprados.'}
+                                        title={myTournamentId || myMatchId || myPaymentStatus ? 'Ningún boleto coincide con los filtros.' : 'Aún no tienes boletos comprados.'}
                                     />
                                 }
                             >
@@ -629,6 +645,17 @@ function TicketsContent() {
                                 placeholder={canLoadFans ? 'Todos los aficionados' : 'Sin permiso para aficionados'}
                                 disabled={!canLoadFans}
                                 filter={fanOptions.length > 6}
+                                showClear
+                                className="w-full"
+                            />
+                        </div>
+                        <div className="col-12 md:col-6 lg:col-3">
+                            <Dropdown
+                                value={adminPaymentStatus}
+                                options={TICKET_PAYMENT_STATUS_OPTIONS}
+                                onChange={(event) => setAdminPaymentStatus((event.value as TicketPaymentStatus | null) ?? null)}
+                                placeholder="Todos los estados de pago"
+                                aria-label="Filtrar boletos por estado de pago"
                                 showClear
                                 className="w-full"
                             />

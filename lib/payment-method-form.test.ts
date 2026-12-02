@@ -141,5 +141,21 @@ describe('payment-method-form', () => {
         });
         expect(formatFanPaymentMethodDetails(existing)).toBe('Nequi · Titular: Fernando');
     });
+
+    it('permite desactivar una tarjeta vencida en edición pero exige vigencia si permanece activa', () => {
+        const expiredCard = createEmptyFanPaymentMethodForm(1);
+        expiredCard.alias = 'Visa vencida';
+        expiredCard.reference = '****4242';
+        expiredCard.cardHolder = 'Fernando';
+        expiredCard.brand = 'VISA';
+        expiredCard.expirationMonth = 1;
+        expiredCard.expirationYear = REFERENCE_DATE.getFullYear() - 1;
+        expiredCard.active = false;
+
+        expect(validateFanPaymentMethodForm(expiredCard, 'CARD', true, REFERENCE_DATE)).toEqual({});
+
+        expiredCard.active = true;
+        expect(validateFanPaymentMethodForm(expiredCard, 'CARD', true, REFERENCE_DATE).expirationYear).toBeDefined();
+    });
 });
 

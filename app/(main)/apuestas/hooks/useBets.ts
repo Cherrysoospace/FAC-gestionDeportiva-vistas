@@ -107,7 +107,7 @@ export function useBets({
         }
         const controller = new AbortController();
         listMyPaymentMethods({ active: true }, controller.signal)
-            .then(setMyPaymentMethods)
+            .then((items) => setMyPaymentMethods(items.filter((method) => method.active && method.paymentMethod.active)))
             .catch(() => setMyPaymentMethods([]));
 
         return () => controller.abort();

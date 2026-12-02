@@ -53,7 +53,7 @@ export default function FavoriteTeamsPanel({
     const availableTeamOptions = useMemo(() => {
         const favoriteIds = new Set(favorites.map((item) => item.team.id));
         return teams
-            .filter((team) => !favoriteIds.has(team.id))
+            .filter((team) => team.active && !favoriteIds.has(team.id))
             .map((team) => ({
                 label: `${team.name} · ${team.city} (${TEAM_MODALITY_LABELS[team.modality]})`,
                 value: team.id

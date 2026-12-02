@@ -8,6 +8,7 @@ import {
     createEmptyTicketForm,
     occupancyPercentage,
     TICKET_PAYMENT_STATUS_LABELS,
+    TICKET_PAYMENT_STATUS_OPTIONS,
     TICKET_PAYMENT_STATUS_SEVERITY,
     toCreateTicketPayload,
     toPurchaseTicketPayload,
@@ -53,6 +54,11 @@ describe('ticket-form', () => {
             APPROVED: 'success',
             REJECTED: 'danger'
         });
+        expect(TICKET_PAYMENT_STATUS_OPTIONS).toEqual([
+            { label: 'Pendiente', value: 'PENDING' },
+            { label: 'Aprobado', value: 'APPROVED' },
+            { label: 'Rechazado', value: 'REJECTED' }
+        ]);
 
         expect(occupancyPercentage(50, 100)).toBe(50);
         expect(occupancyPercentage(0, 0)).toBe(0);

@@ -237,14 +237,18 @@ export function validateFanPaymentMethodForm(
         const currentMonth = now.getMonth() + 1;
         const month = values.expirationMonth;
         const year = values.expirationYear;
+        const skipExpiryCheck = editing && !values.active;
 
         if (month === null || !Number.isInteger(month) || month < 1 || month > 12) {
             errors.expirationMonth = 'El mes de vencimiento debe estar entre 1 y 12';
         }
-        if (year === null || !Number.isInteger(year) || year < currentYear || year > currentYear + 20) {
-            errors.expirationYear = `El año de vencimiento debe estar entre ${currentYear} y ${currentYear + 20}`;
+        if (year === null || !Number.isInteger(year) || (!skipExpiryCheck && (year < currentYear || year > currentYear + 20)) || (skipExpiryCheck && year < 1900)) {
+            errors.expirationYear = skipExpiryCheck
+                ? 'El año de vencimiento no es válido'
+                : `El año de vencimiento debe estar entre ${currentYear} y ${currentYear + 20}`;
         }
         if (
+            !skipExpiryCheck &&
             month !== null &&
             year !== null &&
             Number.isInteger(month) &&

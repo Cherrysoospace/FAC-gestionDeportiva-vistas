@@ -105,7 +105,7 @@ export function useMyFanProfile({ loadProfile, loadFavorites, loadTeamOptions }:
             .catch(() => undefined);
 
         return () => controller.abort();
-    }, [loadTeamOptions]);
+    }, [loadTeamOptions, reloadKey]);
 
     const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 

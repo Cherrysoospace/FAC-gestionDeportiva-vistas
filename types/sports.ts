@@ -1117,12 +1117,14 @@ export interface TicketQuery {
     locationId?: number;
     tournamentId?: number;
     code?: string;
+    paymentStatus?: TicketPaymentStatus;
 }
 
 export interface MyTicketQuery {
     matchId?: number;
     locationId?: number;
     tournamentId?: number;
+    paymentStatus?: TicketPaymentStatus;
 }
 
 export interface LocationAvailability {

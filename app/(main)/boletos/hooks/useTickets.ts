@@ -25,6 +25,7 @@ import {
     MatchTicketAvailability,
     PurchaseTicketPayload,
     Ticket,
+    TicketPaymentStatus,
     TicketPurchaseResponse,
     Tournament
 } from '@/types/sports';
@@ -47,10 +48,12 @@ export interface UseTicketsOptions {
         fanId: number | null;
         tournamentId: number | null;
         code: string;
+        paymentStatus: TicketPaymentStatus | null;
     };
     myFilters: {
         matchId: number | null;
         tournamentId: number | null;
+        paymentStatus: TicketPaymentStatus | null;
     };
 }
 
@@ -141,7 +144,8 @@ export function useTickets({
         listMyTickets(
             {
                 matchId: myFilters.matchId ?? undefined,
-                tournamentId: myFilters.tournamentId ?? undefined
+                tournamentId: myFilters.tournamentId ?? undefined,
+                paymentStatus: myFilters.paymentStatus ?? undefined
             },
             controller.signal
         )
@@ -163,7 +167,7 @@ export function useTickets({
             });
 
         return () => controller.abort();
-    }, [canViewMine, myFilters.matchId, myFilters.tournamentId, reloadKey]);
+    }, [canViewMine, myFilters.matchId, myFilters.tournamentId, myFilters.paymentStatus, reloadKey]);
 
     useEffect(() => {
         if (!canViewAdmin) {
@@ -180,7 +184,8 @@ export function useTickets({
                 matchId: adminFilters.matchId ?? undefined,
                 fanId: adminFilters.fanId ?? undefined,
                 tournamentId: adminFilters.tournamentId ?? undefined,
-                code: adminFilters.code.trim() || undefined
+                code: adminFilters.code.trim() || undefined,
+                paymentStatus: adminFilters.paymentStatus ?? undefined
             },
             controller.signal
         )
@@ -199,6 +204,7 @@ export function useTickets({
         adminFilters.fanId,
         adminFilters.tournamentId,
         adminFilters.code,
+        adminFilters.paymentStatus,
         reloadKey
     ]);
 
