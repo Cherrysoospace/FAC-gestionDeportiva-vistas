@@ -1,5 +1,5 @@
 import { sportsApiFetch, toQueryString } from './sports-api';
-import { CreatePlayerPayload, MessageResponse, Player, PlayerProfile, PlayerQuery, UpdatePlayerPayload } from '@/types/sports';
+import { CreatePlayerPayload, MessageResponse, MyPlayer, Player, PlayerProfile, PlayerQuery, RegisterMyPlayerPayload, UpdateMyPlayerPayload, UpdatePlayerPayload } from '@/types/sports';
 
 const PLAYERS = '/players';
 
@@ -28,4 +28,23 @@ export function deletePlayer(id: number): Promise<MessageResponse> {
 // HU-GD-08: datos, equipos (actuales, próximos e historial) y habilidades
 export function getPlayerProfile(id: number, signal?: AbortSignal): Promise<PlayerProfile> {
     return sportsApiFetch<PlayerProfile>(`${PLAYERS}/${id}/profile`, { signal });
+}
+
+// Perfil propio (/me/player)
+export function getMyPlayerProfile(signal?: AbortSignal): Promise<MyPlayer> {
+    return sportsApiFetch<MyPlayer>('/me/player', { signal });
+}
+
+export function registerMyPlayerProfile(payload: RegisterMyPlayerPayload): Promise<MyPlayer> {
+    return sportsApiFetch<MyPlayer>('/me/player', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+    });
+}
+
+export function updateMyPlayerProfile(payload: UpdateMyPlayerPayload): Promise<MyPlayer> {
+    return sportsApiFetch<MyPlayer>('/me/player', {
+        method: 'PATCH',
+        body: JSON.stringify(payload)
+    });
 }

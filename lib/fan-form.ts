@@ -1,13 +1,8 @@
+import { EMAIL_REGEX, MAX_EMAIL_LENGTH, normalizeEmail } from './email';
 import { CreateFanPayload, Fan, RegisterMyFanPayload, UpdateFanPayload, UpdateMyFanPayload } from '@/types/sports';
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function normalizeFanDocument(value: string): string {
     return value.replace(/[\s.-]/g, '').toUpperCase();
-}
-
-export function normalizeFanEmail(value: string): string {
-    return value.trim().toLowerCase();
 }
 
 export interface MyFanFormValues {
@@ -67,7 +62,7 @@ export function validateMyFanForm(values: MyFanFormValues): MyFanFormErrors {
     const errors: MyFanFormErrors = {};
     const fullName = values.fullName.trim();
     const documentNumber = normalizeFanDocument(values.documentNumber);
-    const email = normalizeFanEmail(values.email);
+    const email = normalizeEmail(values.email);
     const phone = values.phone.trim();
 
     if (!fullName) errors.fullName = 'El nombre completo es obligatorio';
@@ -77,7 +72,7 @@ export function validateMyFanForm(values: MyFanFormValues): MyFanFormErrors {
     else if (documentNumber.length > 20) errors.documentNumber = 'El documento no puede superar los 20 caracteres';
 
     if (!email) errors.email = 'El correo electrónico es obligatorio';
-    else if (email.length > 150) errors.email = 'El correo no puede superar los 150 caracteres';
+    else if (email.length > MAX_EMAIL_LENGTH) errors.email = `El correo no puede superar los ${MAX_EMAIL_LENGTH} caracteres`;
     else if (!EMAIL_REGEX.test(email)) errors.email = 'El correo electrónico no tiene un formato válido';
 
     if (phone.length > 30) errors.phone = 'El teléfono no puede superar los 30 caracteres';
@@ -103,7 +98,7 @@ export function toCreateFanPayload(values: AdminFanFormValues): CreateFanPayload
         securityUserId: values.securityUserId ?? 0,
         fullName: values.fullName.trim(),
         documentNumber: normalizeFanDocument(values.documentNumber),
-        email: normalizeFanEmail(values.email),
+        email: normalizeEmail(values.email),
         phone: phone || null
     };
 }
@@ -112,7 +107,7 @@ export function toUpdateFanPayload(values: AdminFanFormValues, original: Fan): U
     const payload: UpdateFanPayload = {};
     const fullName = values.fullName.trim();
     const documentNumber = normalizeFanDocument(values.documentNumber);
-    const email = normalizeFanEmail(values.email);
+    const email = normalizeEmail(values.email);
     const phone = values.phone.trim() || null;
 
     if (fullName !== original.fullName) payload.fullName = fullName;
@@ -129,7 +124,7 @@ export function toRegisterMyFanPayload(values: MyFanFormValues): RegisterMyFanPa
     return {
         fullName: values.fullName.trim(),
         documentNumber: normalizeFanDocument(values.documentNumber),
-        email: normalizeFanEmail(values.email),
+        email: normalizeEmail(values.email),
         phone: phone || null
     };
 }
@@ -138,7 +133,7 @@ export function toUpdateMyFanPayload(values: MyFanFormValues, original: Fan): Up
     const payload: UpdateMyFanPayload = {};
     const fullName = values.fullName.trim();
     const documentNumber = normalizeFanDocument(values.documentNumber);
-    const email = normalizeFanEmail(values.email);
+    const email = normalizeEmail(values.email);
     const phone = values.phone.trim() || null;
 
     if (fullName !== original.fullName) payload.fullName = fullName;

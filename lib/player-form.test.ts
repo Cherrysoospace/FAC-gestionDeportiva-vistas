@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ageOn, EMPTY_PLAYER_FORM, PlayerFormValues, toCreatePlayerPayload, toPlayerFormValues, toUpdatePlayerPayload, validatePlayerForm } from './player-form';
+import { ageOn, EMPTY_PLAYER_FORM, MyPlayerFormValues, PlayerFormValues, toCreatePlayerPayload, toMyPlayerFormValues, toPlayerFormValues, toRegisterMyPlayerPayload, toUpdateMyPlayerPayload, toUpdatePlayerPayload, validateMyPlayerForm, validatePlayerForm } from './player-form';
 import { formatHeight, normalizeDocument } from './player-labels';
-import { Player } from '@/types/sports';
+import { MyPlayer, Player } from '@/types/sports';
 
 const TODAY = new Date(2026, 10, 19);
 
@@ -59,5 +59,51 @@ describe('utilidades', () => {
     it('formatea altura y documento', () => {
         expect(formatHeight(180)).toBe('1,80 m');
         expect(normalizeDocument(' cc 1.234-5 ')).toBe('CC1234-5');
+    });
+});
+
+describe('perfil propio del jugador', () => {
+    const MY_PLAYER: MyPlayer = { ...PLAYER, securityUserId: 9, email: 'juan@ejemplo.com' };
+    const MY_VALUES: MyPlayerFormValues = toMyPlayerFormValues(MY_PLAYER);
+
+    it('prellena nombre y correo cuando no hay perfil', () => {
+        const values = toMyPlayerFormValues(null, 'Juan Pérez', 'juan@ejemplo.com');
+        expect(values.fullName).toBe('Juan Pérez');
+        expect(values.email).toBe('juan@ejemplo.com');
+    });
+
+    it('el correo es opcional pero se valida su formato', () => {
+        expect(validateMyPlayerForm({ ...MY_VALUES, email: '' }, TODAY)).toEqual({});
+        expect(validateMyPlayerForm({ ...MY_VALUES, email: 'no-es-correo' }, TODAY).email).toContain('formato');
+        expect(validateMyPlayerForm({ ...MY_VALUES, email: 'a@b.co' }, TODAY)).toEqual({});
+    });
+
+    it('arma el payload de registro normalizado y omite el correo vacío', () => {
+        const payload = toRegisterMyPlayerPayload({ ...MY_VALUES, documentNumber: '1.053.245.678', fullName: '  Juan Pérez ', email: '  JUAN@Ejemplo.com ' });
+        expect(payload).toEqual({
+            fullName: 'Juan Pérez',
+            documentNumber: '1053245678',
+            birthDate: '2002-05-10',
+            nationality: 'Colombia',
+            position: 'DEL',
+            heightCm: 180,
+            dominantFoot: 'RIGHT',
+            email: 'juan@ejemplo.com'
+        });
+        expect(toRegisterMyPlayerPayload({ ...MY_VALUES, email: '  ' })).not.toHaveProperty('email');
+    });
+
+    it('en la actualización envía solo lo que cambió', () => {
+        expect(toUpdateMyPlayerPayload(MY_PLAYER, MY_VALUES)).toEqual({});
+        expect(toUpdateMyPlayerPayload(MY_PLAYER, { ...MY_VALUES, position: 'MC', dominantFoot: null, email: 'Nuevo@Ejemplo.com' })).toEqual({
+            position: 'MC',
+            dominantFoot: null,
+            email: 'nuevo@ejemplo.com'
+        });
+    });
+
+    it('nunca envía active ni deja el correo vacío', () => {
+        const payload = toUpdateMyPlayerPayload(MY_PLAYER, { ...MY_VALUES, active: false, email: '' });
+        expect(payload).toEqual({});
     });
 });

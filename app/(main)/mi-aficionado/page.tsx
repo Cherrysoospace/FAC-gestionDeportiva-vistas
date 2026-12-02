@@ -28,11 +28,13 @@ import {
     toUpdateMyFanPayload,
     validateMyFanForm
 } from '@/lib/fan-form';
+import { resolveLinkedDocumentField } from '@/lib/linked-profile';
 import { TEAM_DETAIL_ENDPOINTS, TEAMS_VIEW_ENDPOINTS } from '@/lib/team-constants';
 import { formatDateTime } from '@/lib/tournament-labels';
 import { ActionResult } from '@/types/action';
 import { EndpointRequirement } from '@/types/security';
 import { FavoriteTeam } from '@/types/sports';
+import { useLinkedProfileDocument } from '../hooks/useLinkedProfileDocument';
 import FavoriteTeamsPanel from './components/FavoriteTeamsPanel';
 import { useMyFanProfile } from './hooks/useMyFanProfile';
 
@@ -81,6 +83,10 @@ function MyFanProfileContent() {
     const fanDocument = fan?.documentNumber ?? null;
     const fanEmail = fan?.email ?? null;
     const fanPhone = fan?.phone ?? null;
+    // Documento único por persona: se toma del perfil de jugador si existe
+    const { document: playerDocument, fullName: playerFullName } = useLinkedProfileDocument('player');
+    const documentField = resolveLinkedDocumentField('player', playerDocument, notRegistered);
+
     const userName = user?.name ?? '';
     const userEmail = user?.email ?? '';
 
@@ -91,14 +97,14 @@ function MyFanProfileContent() {
 
     useEffect(() => {
         setValues({
-            fullName: fanFullName ?? userName,
-            documentNumber: fanDocument ?? '',
+            fullName: fanFullName ?? (userName || playerFullName || ''),
+            documentNumber: fanDocument ?? playerDocument ?? '',
             email: fanEmail ?? userEmail,
             phone: fanPhone ?? ''
         });
         setSubmitted(false);
         setServerError(null);
-    }, [fanFullName, fanDocument, fanEmail, fanPhone, userName, userEmail]);
+    }, [fanFullName, fanDocument, fanEmail, fanPhone, userName, userEmail, playerDocument, playerFullName]);
 
     const notify = (result: ActionResult, successText: string, errorSummary = 'No se pudo completar') =>
         toast.current?.show(result.ok ? { severity: 'success', summary: 'Listo', detail: successText, life: 3000 } : { severity: 'error', summary: errorSummary, detail: result.error, life: 6000 });
@@ -214,10 +220,11 @@ function MyFanProfileContent() {
                                         id="my-fan-document"
                                         value={values.documentNumber}
                                         onChange={(event) => setValues((current) => ({ ...current, documentNumber: event.target.value }))}
-                                        disabled={!canSubmitForm}
+                                        disabled={!canSubmitForm || documentField.locked}
                                         placeholder="Ej. 1053800123"
                                         className={invalidClass('documentNumber')}
                                     />
+                                    {documentField.hint && <small className="block text-color-secondary">{documentField.hint}</small>}
                                     {fieldError('documentNumber') && <small className="p-error">{fieldError('documentNumber')}</small>}
                                 </div>
 

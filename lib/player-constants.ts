@@ -4,6 +4,7 @@ import { SPORTS_PERMISSION_PREFIX } from './sports-api';
 // Permisos de ms-sports, con el mismo formato {id} que registra ms_security.
 const PLAYERS = `${SPORTS_PERMISSION_PREFIX}/players`;
 const TEAM_PLAYERS = `${SPORTS_PERMISSION_PREFIX}/team-players`;
+const MY_PLAYER = `${SPORTS_PERMISSION_PREFIX}/me/player`;
 const PLAYER_SKILLS = `${SPORTS_PERMISSION_PREFIX}/player-skills`;
 
 export const PLAYERS_VIEW_ENDPOINTS: EndpointRequirement[] = [{ url: PLAYERS, method: 'GET' }];
@@ -39,3 +40,10 @@ export const PLAYER_SKILL_DELETE_ENDPOINT: EndpointRequirement = { url: `${PLAYE
 
 // Jugadores que tienen una habilidad (detalle de la habilidad, HU-GD-07 #6)
 export const PLAYER_SKILLS_LIST_ENDPOINT: EndpointRequirement = { url: PLAYER_SKILLS, method: 'GET' };
+
+// Perfil propio del jugador autenticado (Jugador)
+export const MY_PLAYER_VIEW_ENDPOINTS: EndpointRequirement[] = [{ url: MY_PLAYER, method: 'GET' }];
+
+export const MY_PLAYER_REGISTER_ENDPOINT: EndpointRequirement = { url: MY_PLAYER, method: 'POST' };
+
+export const MY_PLAYER_UPDATE_ENDPOINT: EndpointRequirement = { url: MY_PLAYER, method: 'PATCH' };
