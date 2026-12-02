@@ -6,6 +6,7 @@ import {
     MyTicketQuery,
     PurchaseTicketPayload,
     Ticket,
+    TicketPurchaseResponse,
     TicketQuery
 } from '@/types/sports';
 
@@ -30,8 +31,8 @@ export function getMyTicket(id: number, signal?: AbortSignal): Promise<Ticket> {
     return sportsApiFetch<Ticket>(`${MY_TICKETS}/${id}`, { signal });
 }
 
-export function purchaseMyTicket(payload: PurchaseTicketPayload): Promise<Ticket> {
-    return sportsApiFetch<Ticket>(MY_TICKETS, {
+export function purchaseMyTicket(payload: PurchaseTicketPayload): Promise<TicketPurchaseResponse> {
+    return sportsApiFetch<TicketPurchaseResponse>(MY_TICKETS, {
         method: 'POST',
         body: JSON.stringify(payload)
     });

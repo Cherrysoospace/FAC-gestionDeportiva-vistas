@@ -4,8 +4,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiRequestError } from '@/lib/api';
 import { describeError } from '@/lib/api-errors';
 import { listFans } from '@/lib/fans-api';
-import { FormActionResult, runFormAction } from '@/lib/form-action';
+import { FormActionResult, isValidationError, runFormAction } from '@/lib/form-action';
 import { listMatches } from '@/lib/matches-api';
+import { listMyPaymentMethods } from '@/lib/payment-methods-api';
 import {
     createTicket,
     deleteMyTicket,
@@ -19,12 +20,18 @@ import { listTournaments } from '@/lib/tournaments-api';
 import {
     CreateTicketPayload,
     Fan,
+    FanPaymentMethod,
     Match,
     MatchTicketAvailability,
     PurchaseTicketPayload,
     Ticket,
+    TicketPurchaseResponse,
     Tournament
 } from '@/types/sports';
+
+export interface PurchaseTicketActionResult extends FormActionResult {
+    ticket?: TicketPurchaseResponse;
+}
 
 export interface UseTicketsOptions {
     canViewAdmin: boolean;
@@ -33,6 +40,7 @@ export interface UseTicketsOptions {
     canLoadMatches: boolean;
     canLoadTournaments: boolean;
     canLoadFans: boolean;
+    canLoadMyPaymentMethods: boolean;
     availabilityMatchId: number | null;
     adminFilters: {
         matchId: number | null;
@@ -53,6 +61,7 @@ export function useTickets({
     canLoadMatches,
     canLoadTournaments,
     canLoadFans,
+    canLoadMyPaymentMethods,
     availabilityMatchId,
     adminFilters,
     myFilters
@@ -69,6 +78,10 @@ export function useTickets({
     const [availability, setAvailability] = useState<MatchTicketAvailability | null>(null);
     const [loadingAvailability, setLoadingAvailability] = useState(false);
     const [availabilityError, setAvailabilityError] = useState<string | null>(null);
+
+    const [myPaymentMethods, setMyPaymentMethods] = useState<FanPaymentMethod[]>([]);
+    const [loadingMyPaymentMethods, setLoadingMyPaymentMethods] = useState(canLoadMyPaymentMethods);
+    const [myPaymentMethodsError, setMyPaymentMethodsError] = useState<string | null>(null);
 
     const [matches, setMatches] = useState<Match[]>([]);
     const [tournaments, setTournaments] = useState<Tournament[]>([]);
@@ -215,14 +228,49 @@ export function useTickets({
         return () => controller.abort();
     }, [canLoadAvailability, availabilityMatchId, reloadKey]);
 
+    useEffect(() => {
+        if (!canLoadMyPaymentMethods) {
+            setMyPaymentMethods([]);
+            setLoadingMyPaymentMethods(false);
+            setMyPaymentMethodsError(null);
+            return;
+        }
+        const controller = new AbortController();
+        setLoadingMyPaymentMethods(true);
+        setMyPaymentMethodsError(null);
+
+        listMyPaymentMethods({ active: true }, controller.signal)
+            .then((items) => {
+                setMyPaymentMethods(items.filter((method) => method.active && method.paymentMethod.active));
+            })
+            .catch((cause) => {
+                if (controller.signal.aborted) return;
+                if (cause instanceof ApiRequestError && cause.status === 404) {
+                    setMyPaymentMethods([]);
+                } else {
+                    setMyPaymentMethods([]);
+                    setMyPaymentMethodsError(describeError(cause));
+                }
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) setLoadingMyPaymentMethods(false);
+            });
+
+        return () => controller.abort();
+    }, [canLoadMyPaymentMethods, reloadKey]);
+
     const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
     const purchaseMine = useCallback(
-        (payload: PurchaseTicketPayload): Promise<FormActionResult> =>
-            runFormAction(async () => {
-                await purchaseMyTicket(payload);
+        async (payload: PurchaseTicketPayload): Promise<PurchaseTicketActionResult> => {
+            try {
+                const ticket = await purchaseMyTicket(payload);
                 reload();
-            }),
+                return { ok: true, ticket };
+            } catch (cause) {
+                return { ok: false, error: describeError(cause), validation: isValidationError(cause) };
+            }
+        },
         [reload]
     );
 
@@ -264,6 +312,9 @@ export function useTickets({
         availability,
         loadingAvailability,
         availabilityError,
+        myPaymentMethods,
+        loadingMyPaymentMethods,
+        myPaymentMethodsError,
         matches,
         tournaments,
         fans,

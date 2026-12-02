@@ -1011,6 +1011,8 @@ export interface FanPaymentMethodQuery {
 
 // ---- Boletos (tickets/dto/*) ----
 
+export type TicketPaymentStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
 export interface TicketMatchSummary {
     id: number;
     // Fecha y hora ISO 8601
@@ -1035,22 +1037,72 @@ export interface TicketFanSummary {
     email: string;
 }
 
+export interface TicketPaymentMethodSummary {
+    id: number;
+    alias: string;
+    reference: string;
+    paymentMethodId: number;
+    paymentMethodName: string;
+    paymentMethodType: PaymentMethodType;
+}
+
 export interface Ticket {
     id: number;
     code: string;
     price: number;
+    paymentStatus: TicketPaymentStatus;
+    epaycoRef: string | null;
+    epaycoTransactionId: string | null;
+    // Fecha y hora ISO 8601
+    paidAt: string | null;
     // Fecha y hora ISO 8601
     purchasedAt: string;
     match: TicketMatchSummary;
     location: TicketLocationSummary;
     fan: TicketFanSummary;
+    paymentMethod: TicketPaymentMethodSummary | null;
+}
+
+export interface EpaycoCheckoutCustomer {
+    name: string;
+    email: string;
+    documentNumber: string;
+    phone: string | null;
+}
+
+export interface EpaycoCheckout {
+    publicKey: string;
+    test: boolean;
+    invoice: string;
+    name: string;
+    description: string;
+    currency: string;
+    amount: string;
+    tax: string;
+    taxBase: string;
+    country: string;
+    lang: string;
+    external: string;
+    confirmationUrl: string;
+    responseUrl: string;
+    extra1: string;
+    extra2: string;
+    extra3: string;
+    customer: EpaycoCheckoutCustomer;
+}
+
+export interface TicketPurchaseResponse extends Ticket {
+    epaycoCheckout: EpaycoCheckout;
 }
 
 export interface PurchaseTicketPayload {
     matchId: number;
     locationId: number;
-    price?: number;
+    fanPaymentMethodId: number;
+    price: number;
 }
+
+export type PurchaseTicketDto = PurchaseTicketPayload;
 
 export interface CreateTicketPayload {
     fanId: number;

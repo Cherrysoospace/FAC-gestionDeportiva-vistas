@@ -1,7 +1,7 @@
 'use client';
 
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from 'primereact/button';
 import { Column } from 'primereact/column';
 import { confirmDialog, ConfirmDialog } from 'primereact/confirmdialog';
@@ -12,14 +12,17 @@ import { Skeleton } from 'primereact/skeleton';
 import { Tag } from 'primereact/tag';
 import { Toast } from 'primereact/toast';
 import EmptyState from '@/components/ui/EmptyState';
+import LoadingState from '@/components/ui/LoadingState';
 import PageHeader from '@/components/ui/PageHeader';
 import SearchInput from '@/components/ui/SearchInput';
 import { useAuth } from '@/layout/context/authcontext';
 import ProtectedRoute from '@/layout/ProtectedRoute';
+import { epaycoCheckoutLauncher, findTicketForEpaycoReturn } from '@/lib/epayco-checkout';
 import { FANS_VIEW_ENDPOINTS, MY_FAN_VIEW_ENDPOINTS } from '@/lib/fan-constants';
 import { FormActionResult } from '@/lib/form-action';
 import { MATCHES_VIEW_ENDPOINTS } from '@/lib/match-constants';
 import { MATCH_STATUS_LABELS, MATCH_STATUS_SEVERITY } from '@/lib/match-labels';
+import { MY_PAYMENT_METHODS_VIEW_ENDPOINTS } from '@/lib/payment-method-constants';
 import {
     MY_TICKET_DELETE_ENDPOINT,
     MY_TICKET_PURCHASE_ENDPOINT,
@@ -32,7 +35,10 @@ import {
 import {
     canCancelTicket,
     canPurchaseTicketForMatch,
+    canRetryTicketPayment,
     formatCurrencyCop,
+    TICKET_PAYMENT_STATUS_LABELS,
+    TICKET_PAYMENT_STATUS_SEVERITY,
     TicketFormValues,
     toCreateTicketPayload,
     toPurchaseTicketPayload
@@ -41,7 +47,7 @@ import { TOURNAMENTS_VIEW_ENDPOINTS } from '@/lib/tournament-constants';
 import { formatDateTime } from '@/lib/tournament-labels';
 import { ActionResult } from '@/types/action';
 import { EndpointRequirement } from '@/types/security';
-import { Ticket } from '@/types/sports';
+import { Ticket, TicketPurchaseResponse } from '@/types/sports';
 import TicketAvailabilityPanel from './components/TicketAvailabilityPanel';
 import TicketPurchaseDialog from './components/TicketPurchaseDialog';
 import { useTickets } from './hooks/useTickets';
@@ -54,6 +60,7 @@ type PurchaseDialogState = {
     mode: 'mine' | 'admin';
     matchId: number | null;
     locationId: number | null;
+    retryingTicket: Ticket | null;
 };
 
 export default function TicketsPage() {
@@ -63,15 +70,21 @@ export default function TicketsPage() {
 
     return (
         <ProtectedRoute requiredEndpoints={requiredEndpoints}>
-            <TicketsContent />
+            <Suspense fallback={<LoadingState message="Cargando boletos…" />}>
+                <TicketsContent />
+            </Suspense>
         </ProtectedRoute>
     );
 }
 
 function TicketsContent() {
     const router = useRouter();
+    const searchParams = useSearchParams();
     const toast = useRef<Toast>(null);
     const { hasPermissionUrl } = useAuth();
+
+    const returnedRefPayco = searchParams.get('ref_payco') ?? searchParams.get('x_ref_payco');
+    const returnedInvoice = searchParams.get('x_id_invoice') ?? searchParams.get('invoice');
 
     const can = (...endpoints: EndpointRequirement[]) => endpoints.every((endpoint) => hasPermissionUrl(endpoint.url, endpoint.method));
 
@@ -82,6 +95,7 @@ function TicketsContent() {
     const canViewMine = can(...MY_TICKETS_VIEW_ENDPOINTS);
     const canPurchaseMine = can(MY_TICKET_PURCHASE_ENDPOINT);
     const canDeleteMine = can(MY_TICKET_DELETE_ENDPOINT);
+    const canLoadMyPaymentMethods = can(...MY_PAYMENT_METHODS_VIEW_ENDPOINTS);
 
     const canLoadAvailability = can(TICKET_AVAILABILITY_ENDPOINT);
     const canLoadMatches = can(...MATCHES_VIEW_ENDPOINTS);
@@ -104,8 +118,11 @@ function TicketsContent() {
         visible: false,
         mode: 'mine',
         matchId: null,
-        locationId: null
+        locationId: null,
+        retryingTicket: null
     });
+    const [pendingCheckout, setPendingCheckout] = useState<TicketPurchaseResponse | null>(null);
+    const [openingCheckout, setOpeningCheckout] = useState(false);
 
     useEffect(() => {
         const timer = setTimeout(() => setAdminCode(adminCodeText), SEARCH_DEBOUNCE_MS);
@@ -123,6 +140,9 @@ function TicketsContent() {
         availability,
         loadingAvailability,
         availabilityError,
+        myPaymentMethods,
+        loadingMyPaymentMethods,
+        myPaymentMethodsError,
         matches,
         tournaments,
         fans,
@@ -138,6 +158,7 @@ function TicketsContent() {
         canLoadMatches,
         canLoadTournaments,
         canLoadFans: canLoadFans && (canViewAdmin || canCreateAdmin),
+        canLoadMyPaymentMethods: canLoadMyPaymentMethods && canPurchaseMine,
         availabilityMatchId,
         adminFilters: {
             matchId: adminMatchId,
@@ -156,6 +177,16 @@ function TicketsContent() {
         const firstScheduled = matches.find((match) => canPurchaseTicketForMatch(match.status)) ?? matches[0];
         if (firstScheduled) setAvailabilityMatchId(firstScheduled.id);
     }, [availabilityMatchId, matches]);
+
+    useEffect(() => {
+        if (!pendingCheckout) return;
+        const currentTicket = myTickets.find(
+            (ticket) => ticket.id === pendingCheckout.id || ticket.code === pendingCheckout.code
+        );
+        if (currentTicket && currentTicket.paymentStatus !== 'PENDING') {
+            setPendingCheckout(null);
+        }
+    }, [myTickets, pendingCheckout]);
 
     const notify = (result: ActionResult, successText: string, errorSummary = 'No se pudo completar') =>
         toast.current?.show(result.ok ? { severity: 'success', summary: 'Listo', detail: successText, life: 3000 } : { severity: 'error', summary: errorSummary, detail: result.error, life: 6000 });
@@ -179,18 +210,54 @@ function TicketsContent() {
         [fans]
     );
 
-    const openPurchaseDialog = (mode: 'mine' | 'admin', matchId: number | null = availabilityMatchId, locationId: number | null = null) => {
-        setDialog({ visible: true, mode, matchId, locationId });
+    const openPurchaseDialog = (
+        mode: 'mine' | 'admin',
+        matchId: number | null = availabilityMatchId,
+        locationId: number | null = null,
+        retryingTicket: Ticket | null = null
+    ) => {
+        setDialog({ visible: true, mode, matchId, locationId, retryingTicket });
+    };
+
+    const openEpaycoModal = async (ticketPurchase: TicketPurchaseResponse) => {
+        setOpeningCheckout(true);
+        try {
+            await epaycoCheckoutLauncher.open(ticketPurchase.epaycoCheckout);
+        } catch (cause) {
+            const detail =
+                cause instanceof Error && cause.message
+                    ? cause.message
+                    : 'No se pudo abrir la pasarela de ePayco.';
+            toast.current?.show({
+                severity: 'error',
+                summary: 'No se pudo abrir ePayco',
+                detail,
+                life: 6000
+            });
+        } finally {
+            setOpeningCheckout(false);
+        }
     };
 
     const handleDialogSubmit = async (values: TicketFormValues): Promise<FormActionResult> => {
-        const result =
-            dialog.mode === 'admin'
-                ? await createAdmin(toCreateTicketPayload(values))
-                : await purchaseMine(toPurchaseTicketPayload(values));
+        if (dialog.mode === 'admin') {
+            const result = await createAdmin(toCreateTicketPayload(values));
+            if (result.ok) {
+                notify(result, 'Boleto emitido correctamente.');
+            }
+            return result;
+        }
 
-        if (result.ok) {
-            notify(result, dialog.mode === 'admin' ? 'Boleto emitido correctamente.' : 'Boleto comprado correctamente.');
+        const result = await purchaseMine(toPurchaseTicketPayload(values));
+        if (result.ok && result.ticket) {
+            setPendingCheckout(result.ticket);
+            toast.current?.show({
+                severity: 'info',
+                summary: 'Boleto reservado',
+                detail: `Boleto ${result.ticket.code} en estado Pendiente. Abriendo pasarela ePayco…`,
+                life: 4500
+            });
+            void openEpaycoModal(result.ticket);
         }
         return result;
     };
@@ -235,6 +302,38 @@ function TicketsContent() {
         <Tag value={MATCH_STATUS_LABELS[ticket.match.status]} severity={MATCH_STATUS_SEVERITY[ticket.match.status]} />
     );
 
+    const renderPaymentStatusCell = (ticket: Ticket) => (
+        <div className="flex flex-column align-items-start gap-1">
+            <Tag
+                value={TICKET_PAYMENT_STATUS_LABELS[ticket.paymentStatus]}
+                severity={TICKET_PAYMENT_STATUS_SEVERITY[ticket.paymentStatus]}
+            />
+            {ticket.paidAt && <span className="text-600 text-xs">Pagado: {formatDateTime(ticket.paidAt)}</span>}
+        </div>
+    );
+
+    const renderPaymentDetailsCell = (ticket: Ticket) => (
+        <div className="flex flex-column">
+            {ticket.paymentMethod ? (
+                <>
+                    <span className="font-medium text-900">{ticket.paymentMethod.alias}</span>
+                    <span className="text-600 text-sm">
+                        {ticket.paymentMethod.paymentMethodName} ({ticket.paymentMethod.reference})
+                    </span>
+                </>
+            ) : (
+                <span className="text-600 text-sm">Emisión administrativa</span>
+            )}
+            {ticket.epaycoRef && <span className="text-600 text-xs">Ref. ePayco: {ticket.epaycoRef}</span>}
+            {ticket.epaycoTransactionId && <span className="text-600 text-xs">Tx: {ticket.epaycoTransactionId}</span>}
+        </div>
+    );
+
+    const matchedReturnedTicket = useMemo(
+        () => findTicketForEpaycoReturn(myTickets.length > 0 ? myTickets : adminTickets, returnedRefPayco, returnedInvoice),
+        [myTickets, adminTickets, returnedRefPayco, returnedInvoice]
+    );
+
     const quickBuyMode: 'mine' | 'admin' = canViewMine && canPurchaseMine && !profileMissing ? 'mine' : 'admin';
     const canQuickBuy = (canViewMine && canPurchaseMine && !profileMissing) || canCreateAdmin;
 
@@ -262,6 +361,86 @@ function TicketsContent() {
                     </div>
                 }
             />
+
+            {returnedRefPayco && (
+                <div className="card mb-4 border-1 border-primary-200">
+                    <div className="flex flex-column md:flex-row md:align-items-center justify-content-between gap-3">
+                        <div className="flex flex-column gap-1">
+                            <div className="flex flex-wrap align-items-center gap-2">
+                                <i className="pi pi-credit-card text-primary" aria-hidden="true" />
+                                <span className="font-semibold text-900">Retorno de pasarela ePayco</span>
+                                <Tag value={`Ref: ${returnedRefPayco}`} severity="info" />
+                                {matchedReturnedTicket && (
+                                    <Tag
+                                        value={TICKET_PAYMENT_STATUS_LABELS[matchedReturnedTicket.paymentStatus]}
+                                        severity={TICKET_PAYMENT_STATUS_SEVERITY[matchedReturnedTicket.paymentStatus]}
+                                    />
+                                )}
+                            </div>
+                            <span className="text-600 text-sm">
+                                {matchedReturnedTicket
+                                    ? `Boleto ${matchedReturnedTicket.code} (${matchedReturnedTicket.match.homeTeamName} vs ${matchedReturnedTicket.match.awayTeamName}).`
+                                    : 'Si el webhook de confirmación aún está en proceso, actualiza el estado en unos segundos.'}
+                            </span>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                            <Button
+                                label="Ver detalle de respuesta"
+                                icon="pi pi-external-link"
+                                size="small"
+                                onClick={() =>
+                                    router.push(`/boletos/respuesta?ref_payco=${encodeURIComponent(returnedRefPayco)}`)
+                                }
+                            />
+                            <Button label="Actualizar estado" icon="pi pi-refresh" outlined size="small" onClick={reload} />
+                            <Button
+                                label="Ocultar"
+                                icon="pi pi-times"
+                                text
+                                size="small"
+                                onClick={() => router.replace('/boletos')}
+                            />
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {pendingCheckout && (
+                <div className="card mb-4 border-1 border-yellow-300">
+                    <div className="flex flex-column md:flex-row md:align-items-center justify-content-between gap-3">
+                        <div className="flex flex-column gap-1">
+                            <div className="flex flex-wrap align-items-center gap-2">
+                                <Tag value="Pago pendiente" severity="warning" />
+                                <span className="font-semibold text-900">Boleto {pendingCheckout.code}</span>
+                                <span className="text-600 text-sm">· {formatCurrencyCop(pendingCheckout.price)}</span>
+                            </div>
+                            <span className="text-600 text-sm">
+                                {pendingCheckout.match.homeTeamName} vs {pendingCheckout.match.awayTeamName} ·{' '}
+                                {pendingCheckout.location.name}
+                                {pendingCheckout.paymentMethod ? ` · ${pendingCheckout.paymentMethod.alias}` : ''}
+                            </span>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                            <Button
+                                label="Abrir pasarela ePayco"
+                                icon="pi pi-credit-card"
+                                size="small"
+                                loading={openingCheckout}
+                                onClick={() => void openEpaycoModal(pendingCheckout)}
+                            />
+                            <Button label="Actualizar estado" icon="pi pi-refresh" outlined size="small" onClick={reload} />
+                            <Button
+                                icon="pi pi-times"
+                                text
+                                rounded
+                                size="small"
+                                aria-label="Cerrar aviso de pago pendiente"
+                                onClick={() => setPendingCheckout(null)}
+                            />
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {canLoadAvailability && (
                 <TicketAvailabilityPanel
@@ -343,31 +522,51 @@ function TicketsContent() {
                                 <Column header="Partido / Escenario" body={mineCell(renderMatchCell, '14rem')} />
                                 <Column header="Localidad" body={mineCell((ticket) => ticket.location.name, '7rem')} />
                                 <Column header="Precio" body={mineCell((ticket) => formatCurrencyCop(ticket.price), '5rem')} />
+                                <Column header="Método / Referencia ePayco" body={mineCell(renderPaymentDetailsCell, '11rem')} />
+                                <Column header="Estado pago" body={mineCell(renderPaymentStatusCell, '7rem')} />
                                 <Column header="Comprado el" body={mineCell((ticket) => formatDateTime(ticket.purchasedAt), '8rem')} />
                                 <Column header="Estado partido" body={mineCell(renderStatusCell, '6rem')} />
-                                {canDeleteMine && (
+                                {(canDeleteMine || canPurchaseMine) && (
                                     <Column
                                         header="Acciones"
-                                        headerClassName="w-7rem"
+                                        headerClassName="w-8rem"
                                         body={(ticket: Ticket) =>
                                             loadingMine ? (
-                                                <Skeleton width="4rem" height="2rem" />
+                                                <Skeleton width="5rem" height="2rem" />
                                             ) : (
-                                                <Button
-                                                    icon="pi pi-trash"
-                                                    rounded
-                                                    text
-                                                    severity="danger"
-                                                    tooltip={
-                                                        canCancelTicket(ticket.match.status)
-                                                            ? 'Anular boleto'
-                                                            : 'Solo se anulan boletos de partidos programados'
-                                                    }
-                                                    tooltipOptions={{ position: 'top' }}
-                                                    aria-label={`Anular boleto ${ticket.code}`}
-                                                    disabled={!canCancelTicket(ticket.match.status)}
-                                                    onClick={() => confirmRemove(ticket, 'mine')}
-                                                />
+                                                <div className="flex align-items-center gap-1">
+                                                    {canPurchaseMine && canRetryTicketPayment(ticket) && (
+                                                        <Button
+                                                            icon="pi pi-refresh"
+                                                            rounded
+                                                            text
+                                                            severity="warning"
+                                                            tooltip="Reintentar pago con ePayco"
+                                                            tooltipOptions={{ position: 'top' }}
+                                                            aria-label={`Reintentar pago del boleto ${ticket.code}`}
+                                                            onClick={() =>
+                                                                openPurchaseDialog('mine', ticket.match.id, ticket.location.id, ticket)
+                                                            }
+                                                        />
+                                                    )}
+                                                    {canDeleteMine && (
+                                                        <Button
+                                                            icon="pi pi-trash"
+                                                            rounded
+                                                            text
+                                                            severity="danger"
+                                                            tooltip={
+                                                                canCancelTicket(ticket.match.status)
+                                                                    ? 'Anular boleto'
+                                                                    : 'Solo se anulan boletos de partidos programados'
+                                                            }
+                                                            tooltipOptions={{ position: 'top' }}
+                                                            aria-label={`Anular boleto ${ticket.code}`}
+                                                            disabled={!canCancelTicket(ticket.match.status)}
+                                                            onClick={() => confirmRemove(ticket, 'mine')}
+                                                        />
+                                                    )}
+                                                </div>
                                             )
                                         }
                                     />
@@ -459,6 +658,8 @@ function TicketsContent() {
                         <Column header="Partido / Escenario" body={adminCell(renderMatchCell, '14rem')} />
                         <Column header="Localidad" body={adminCell((ticket) => ticket.location.name, '7rem')} />
                         <Column header="Precio" body={adminCell((ticket) => formatCurrencyCop(ticket.price), '5rem')} />
+                        <Column header="Método / Referencia ePayco" body={adminCell(renderPaymentDetailsCell, '11rem')} />
+                        <Column header="Estado pago" body={adminCell(renderPaymentStatusCell, '7rem')} />
                         <Column header="Emitido el" body={adminCell((ticket) => formatDateTime(ticket.purchasedAt), '8rem')} />
                         <Column header="Estado partido" body={adminCell(renderStatusCell, '6rem')} />
                         {canDeleteAdmin && (
@@ -497,10 +698,19 @@ function TicketsContent() {
                 mode={dialog.mode}
                 initialMatchId={dialog.matchId}
                 initialLocationId={dialog.locationId}
+                retryingTicket={dialog.retryingTicket}
                 matches={matches}
                 fans={fans}
+                myPaymentMethods={myPaymentMethods}
+                loadingMyPaymentMethods={loadingMyPaymentMethods}
+                myPaymentMethodsError={myPaymentMethodsError}
+                canLoadMyPaymentMethods={canLoadMyPaymentMethods}
                 canLoadAvailability={canLoadAvailability}
-                onHide={() => setDialog((current) => ({ ...current, visible: false }))}
+                onHide={() => setDialog((current) => ({ ...current, visible: false, retryingTicket: null }))}
+                onNavigatePaymentMethods={() => {
+                    setDialog((current) => ({ ...current, visible: false, retryingTicket: null }));
+                    router.push('/metodos-pago');
+                }}
                 onSubmit={handleDialogSubmit}
             />
         </>

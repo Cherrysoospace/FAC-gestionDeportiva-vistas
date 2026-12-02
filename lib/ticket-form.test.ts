@@ -4,8 +4,11 @@ import {
     availabilityTag,
     canCancelTicket,
     canPurchaseTicketForMatch,
+    canRetryTicketPayment,
     createEmptyTicketForm,
     occupancyPercentage,
+    TICKET_PAYMENT_STATUS_LABELS,
+    TICKET_PAYMENT_STATUS_SEVERITY,
     toCreateTicketPayload,
     toPurchaseTicketPayload,
     validateTicketForm
@@ -29,11 +32,27 @@ const sampleAvailability: MatchTicketAvailability = {
 };
 
 describe('ticket-form', () => {
-    it('restringe compra y cancelación a partidos SCHEDULED y calcula ocupación', () => {
+    it('restringe compra, reintento y cancelación a partidos SCHEDULED y calcula ocupación', () => {
         expect(canPurchaseTicketForMatch('SCHEDULED')).toBe(true);
         expect(canPurchaseTicketForMatch('IN_PROGRESS')).toBe(false);
         expect(canCancelTicket('SCHEDULED')).toBe(true);
         expect(canCancelTicket('FINISHED')).toBe(false);
+
+        expect(canRetryTicketPayment({ paymentStatus: 'REJECTED', match: { status: 'SCHEDULED' } as never })).toBe(true);
+        expect(canRetryTicketPayment({ paymentStatus: 'PENDING', match: { status: 'SCHEDULED' } as never })).toBe(false);
+        expect(canRetryTicketPayment({ paymentStatus: 'APPROVED', match: { status: 'SCHEDULED' } as never })).toBe(false);
+        expect(canRetryTicketPayment({ paymentStatus: 'REJECTED', match: { status: 'IN_PROGRESS' } as never })).toBe(false);
+
+        expect(TICKET_PAYMENT_STATUS_LABELS).toEqual({
+            PENDING: 'Pendiente',
+            APPROVED: 'Aprobado',
+            REJECTED: 'Rechazado'
+        });
+        expect(TICKET_PAYMENT_STATUS_SEVERITY).toEqual({
+            PENDING: 'warning',
+            APPROVED: 'success',
+            REJECTED: 'danger'
+        });
 
         expect(occupancyPercentage(50, 100)).toBe(50);
         expect(occupancyPercentage(0, 0)).toBe(0);
@@ -44,27 +63,43 @@ describe('ticket-form', () => {
         expect(availabilityTag(sampleAvailability.locations[3])).toEqual({ label: 'Inactiva', severity: 'info' });
     });
 
-    it('valida localidad agotada, inactiva o ajena al escenario del partido', () => {
-        const soldOutValues = { ...createEmptyTicketForm(10, 1), price: 50000 };
+    it('valida localidad, método de pago y precio obligatorio en compra propia con ePayco', () => {
+        const soldOutValues = { ...createEmptyTicketForm(10, 1, 5, 50000) };
         expect(validateTicketForm(soldOutValues, false, sampleAvailability).locationId).toContain('no tiene cupos');
 
-        const inactiveValues = { ...createEmptyTicketForm(10, 4) };
+        const inactiveValues = { ...createEmptyTicketForm(10, 4, 5, 50000) };
         expect(validateTicketForm(inactiveValues, false, sampleAvailability).locationId).toContain('inactiva');
 
-        const missingLocation = { ...createEmptyTicketForm(10, 999) };
+        const missingLocation = { ...createEmptyTicketForm(10, 999, 5, 50000) };
         expect(validateTicketForm(missingLocation, false, sampleAvailability).locationId).toContain('no pertenece');
 
-        const validValues = { ...createEmptyTicketForm(10, 2), fanId: 7, price: 85000.5 };
-        expect(validateTicketForm(validValues, true, sampleAvailability)).toEqual({});
+        const missingMethodAndPrice = createEmptyTicketForm(10, 2);
+        const ownErrors = validateTicketForm(missingMethodAndPrice, false, sampleAvailability);
+        expect(ownErrors.fanPaymentMethodId).toContain('método de pago');
+        expect(ownErrors.price).toContain('obligatorio');
+
+        const zeroPriceOwn = createEmptyTicketForm(10, 2, 5, 0);
+        expect(validateTicketForm(zeroPriceOwn, false, sampleAvailability).price).toContain('mayor a 0');
+
+        const validOwn = createEmptyTicketForm(10, 2, 5, 85000.5);
+        expect(validateTicketForm(validOwn, false, sampleAvailability)).toEqual({});
+
+        const validAdminFree = { ...createEmptyTicketForm(10, 2), fanId: 7, price: null };
+        expect(validateTicketForm(validAdminFree, true, sampleAvailability)).toEqual({});
     });
 
-    it('construye payloads de compra propia y emisión administrativa', () => {
-        const values = { fanId: 7, matchId: 10, locationId: 3, price: 45000 };
-        expect(toPurchaseTicketPayload(values)).toEqual({ matchId: 10, locationId: 3, price: 45000 });
-        expect(toCreateTicketPayload(values)).toEqual({ fanId: 7, matchId: 10, locationId: 3, price: 45000 });
+    it('construye payloads de compra propia con método de pago y emisión administrativa', () => {
+        const values = { fanId: 7, matchId: 10, locationId: 3, fanPaymentMethodId: 9, price: 45000.555 };
+        expect(toPurchaseTicketPayload(values)).toEqual({
+            matchId: 10,
+            locationId: 3,
+            fanPaymentMethodId: 9,
+            price: 45000.56
+        });
+        expect(toCreateTicketPayload(values)).toEqual({ fanId: 7, matchId: 10, locationId: 3, price: 45000.56 });
 
-        const freeTicket = { fanId: 7, matchId: 10, locationId: 3, price: null };
-        expect(toPurchaseTicketPayload(freeTicket)).toEqual({ matchId: 10, locationId: 3 });
+        const freeTicket = { fanId: 7, matchId: 10, locationId: 3, fanPaymentMethodId: null, price: null };
+        expect(toCreateTicketPayload(freeTicket)).toEqual({ fanId: 7, matchId: 10, locationId: 3 });
     });
 });
 
