@@ -73,6 +73,7 @@ function BoardContent({ matchId }: { matchId: number }) {
                                     <TeamBadge team={board.awayTeam} />
                                 </div>
                                 <div className="flex align-items-center gap-2">
+                                    {board.sport?.name && <Tag value={board.sport.name} icon="pi pi-flag" severity="info" />}
                                     <Tag value={MATCH_STATUS_LABELS[board.status]} severity={MATCH_STATUS_SEVERITY[board.status]} />
                                     {live && <Tag value={SOCKET_STATUS_LABELS[socketStatus].label} severity={SOCKET_STATUS_LABELS[socketStatus].severity} />}
                                     {lastUpdate && <span className="text-600 text-sm">Actualizado {lastUpdate.toLocaleTimeString('es-CO')}</span>}

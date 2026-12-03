@@ -815,8 +815,14 @@ export interface BoardPlayer {
     location: BoardPoint | null;
 }
 
+export interface BoardSport {
+    id: number;
+    name: string;
+}
+
 export interface Board {
     matchId: number;
+    sport: BoardSport;
     status: MatchStatus;
     homeTeam: BoardTeam;
     awayTeam: BoardTeam;

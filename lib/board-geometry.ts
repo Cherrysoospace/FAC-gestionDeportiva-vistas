@@ -1,20 +1,4 @@
-// Geometría de la pizarra (HU-GC-09): el backend guarda posiciones en
-// porcentaje del campo (0 a 100); aquí se pasan a la cancha dibujada en SVG.
-
-// Proporción de una cancha de fútbol (105 m × 68 m)
-export const FIELD_WIDTH = 105;
-export const FIELD_HEIGHT = 68;
-
-export interface FieldPoint {
-    cx: number;
-    cy: number;
-}
-
-// x: 0 = arco local (izquierda), 100 = arco visitante; y: 0 = arriba
-export function toField(point: { x: number; y: number }): FieldPoint {
-    const clamp = (value: number) => Math.min(100, Math.max(0, value));
-    return { cx: (clamp(point.x) / 100) * FIELD_WIDTH, cy: (clamp(point.y) / 100) * FIELD_HEIGHT };
-}
+// Utilidades de la pizarra (HU-GC-09); la conversión a cancha está en field-layouts.ts
 
 // 'Juan Pérez' → 'JP'
 export function playerInitials(fullName: string): string {

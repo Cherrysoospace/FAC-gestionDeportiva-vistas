@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_MATCH_FORM, playableVenues, toCreateMatchPayload, toMatchFormValues, toUpdateMatchPayload, validateMatchForm } from './match-form';
-import { FIELD_HEIGHT, FIELD_WIDTH, playerInitials, secondsSince, toField } from './board-geometry';
+import { playerInitials, secondsSince } from './board-geometry';
 import { Match, TournamentVenue, Venue } from '@/types/sports';
 
 const MATCH: Match = {
@@ -57,11 +57,6 @@ describe('playableVenues', () => {
 });
 
 describe('geometría de la pizarra', () => {
-    it('convierte porcentajes a la cancha y recorta fuera de rango', () => {
-        expect(toField({ x: 50, y: 50 })).toEqual({ cx: FIELD_WIDTH / 2, cy: FIELD_HEIGHT / 2 });
-        expect(toField({ x: 120, y: -5 })).toEqual({ cx: FIELD_WIDTH, cy: 0 });
-    });
-
     it('arma iniciales y segundos desde el último registro', () => {
         expect(playerInitials('Juan  Pérez Gómez')).toBe('JP');
         expect(secondsSince('2026-11-19T10:00:00.000Z', Date.parse('2026-11-19T10:00:05.000Z'))).toBe(5);
