@@ -525,6 +525,21 @@ export interface UpdatePlayerPayload {
     active?: boolean;
 }
 
+// Perfil propio del jugador autenticado (/me/player)
+export interface MyPlayer extends Player {
+    securityUserId: number | null;
+    email: string | null;
+}
+
+export interface RegisterMyPlayerPayload extends CreatePlayerPayload {
+    // Si se omite, el backend usa el correo del token
+    email?: string;
+}
+
+export interface UpdateMyPlayerPayload extends Omit<UpdatePlayerPayload, 'active'> {
+    email?: string;
+}
+
 export interface PlayerQuery {
     // Nombre o documento
     search?: string;

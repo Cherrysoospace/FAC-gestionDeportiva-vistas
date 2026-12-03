@@ -1,6 +1,7 @@
 import { parseIsoDate, toIsoDate } from './dates';
 import { normalizeDocument } from './player-labels';
-import { CreatePlayerPayload, DominantFoot, Player, UpdatePlayerPayload } from '@/types/sports';
+import { EMAIL_REGEX, MAX_EMAIL_LENGTH, normalizeEmail } from './email';
+import { CreatePlayerPayload, DominantFoot, MyPlayer, Player, RegisterMyPlayerPayload, UpdateMyPlayerPayload, UpdatePlayerPayload } from '@/types/sports';
 
 // Mismos límites que CreatePlayerDto y PlayerAgePolicy en ms-sports
 export const DOCUMENT_REGEX = /^[A-Z0-9-]{5,20}$/;
@@ -115,5 +116,43 @@ export function toUpdatePlayerPayload(values: PlayerFormValues, original: Player
     if ((next.dominantFoot ?? null) !== original.dominantFoot) payload.dominantFoot = next.dominantFoot ?? null;
     if (values.active !== original.active) payload.active = values.active;
 
+    return payload;
+}
+
+// ---- Perfil propio del jugador (/me/player) ----
+
+export interface MyPlayerFormValues extends PlayerFormValues {
+    email: string;
+}
+
+export type MyPlayerFormErrors = Partial<Record<keyof MyPlayerFormValues, string>>;
+
+export function toMyPlayerFormValues(player: MyPlayer | null, fallbackName = '', fallbackEmail = ''): MyPlayerFormValues {
+    if (!player) return { ...EMPTY_PLAYER_FORM, fullName: fallbackName, email: fallbackEmail };
+    return { ...toPlayerFormValues(player), email: player.email ?? fallbackEmail };
+}
+
+// El correo es opcional (el backend usa el del token), pero si viene debe ser válido.
+export function validateMyPlayerForm(values: MyPlayerFormValues, today = new Date()): MyPlayerFormErrors {
+    const errors: MyPlayerFormErrors = validatePlayerForm(values, today);
+    const email = normalizeEmail(values.email);
+    if (email.length > MAX_EMAIL_LENGTH) errors.email = `El correo no puede superar los ${MAX_EMAIL_LENGTH} caracteres`;
+    else if (email && !EMAIL_REGEX.test(email)) errors.email = 'El correo electrónico no tiene un formato válido';
+    return errors;
+}
+
+export function toRegisterMyPlayerPayload(values: MyPlayerFormValues): RegisterMyPlayerPayload {
+    const payload: RegisterMyPlayerPayload = toCreatePlayerPayload(values);
+    const email = normalizeEmail(values.email);
+    if (email) payload.email = email;
+    return payload;
+}
+
+// Solo envía lo que cambió; el perfil propio no cambia `active` y el correo no puede quedar vacío.
+export function toUpdateMyPlayerPayload(current: MyPlayer, values: MyPlayerFormValues): UpdateMyPlayerPayload {
+    const { active: _active, ...changes } = toUpdatePlayerPayload({ ...values, active: current.active }, current);
+    const payload: UpdateMyPlayerPayload = changes;
+    const email = normalizeEmail(values.email);
+    if (email && email !== current.email) payload.email = email;
     return payload;
 }

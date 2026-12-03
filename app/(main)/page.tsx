@@ -5,8 +5,10 @@ import { Message } from 'primereact/message';
 import QuickAccessGrid from './components/QuickAccessGrid';
 import WelcomeCard from './components/WelcomeCard';
 import { useHomeSummary } from './hooks/useHomeSummary';
+import { useProfileOnboardingRedirect } from './hooks/useProfileOnboardingRedirect';
 
 export default function HomePage() {
+    useProfileOnboardingRedirect();
     const { greeting, userName, email, photoUrl, roles, modules, loading, failed, retry } = useHomeSummary();
 
     return (

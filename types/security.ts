@@ -106,6 +106,9 @@ export interface UserProfileData {
     photoUrl: string | null;
 }
 
+/** Roles que el propio usuario puede autoasignarse al completar su perfil. */
+export type SelfAssignableRole = 'AFICIONADO' | 'JUGADOR';
+
 export interface UserRoleAssignment {
     id: number;
     userId: number;

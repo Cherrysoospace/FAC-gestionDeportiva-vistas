@@ -5,7 +5,7 @@ import { BETS_VIEW_ENDPOINTS, MY_BETS_VIEW_ENDPOINTS } from './bet-constants';
 import { FANS_VIEW_ENDPOINTS, MY_FAN_VIEW_ENDPOINTS, MY_FAVORITE_TEAMS_VIEW_ENDPOINTS } from './fan-constants';
 import { MATCHES_VIEW_ENDPOINTS } from './match-constants';
 import { MY_PAYMENT_METHODS_VIEW_ENDPOINTS, PAYMENT_METHODS_VIEW_ENDPOINTS } from './payment-method-constants';
-import { PLAYERS_VIEW_ENDPOINTS } from './player-constants';
+import { MY_PLAYER_VIEW_ENDPOINTS, PLAYERS_VIEW_ENDPOINTS } from './player-constants';
 import { SKILLS_VIEW_ENDPOINTS } from './skill-constants';
 import { SPORTS_VIEW_ENDPOINTS } from './sport-constants';
 import { TEAMS_VIEW_ENDPOINTS } from './team-constants';
@@ -139,6 +139,14 @@ export const APP_MODULES: AppModule[] = [
         requiredEndpoints: MY_FAN_VIEW_ENDPOINTS
     },
     {
+        label: 'Mi perfil de jugador',
+        description: 'Registra o actualiza tu ficha de jugador: datos personales y características deportivas.',
+        icon: 'pi-user-edit',
+        to: '/mi-jugador',
+        section: 'Gestión deportiva',
+        requiredEndpoints: MY_PLAYER_VIEW_ENDPOINTS
+    },
+    {
         label: 'Equipos favoritos',
         description: 'Elige tus equipos favoritos para recibir notificaciones de sus partidos.',
         icon: 'pi-heart',
@@ -172,6 +180,14 @@ export const APP_MODULES: AppModule[] = [
         section: 'Gestión deportiva',
         requiredEndpoints: BETS_VIEW_ENDPOINTS,
         alternativeEndpoints: MY_BETS_VIEW_ENDPOINTS
+    },
+    {
+        label: 'Completa tu perfil',
+        description: 'Elige si usarás la plataforma como hincha, jugador o ambos.',
+        icon: 'pi-user-plus',
+        to: '/completar-perfil',
+        section: 'Cuenta',
+        requiredEndpoints: []
     },
     {
         label: 'Mi perfil',
