@@ -1,9 +1,7 @@
 'use client';
 
-import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from 'primereact/button';
-import { InputSwitch } from 'primereact/inputswitch';
 import { Message } from 'primereact/message';
 import { Skeleton } from 'primereact/skeleton';
 import { Tag } from 'primereact/tag';
@@ -15,11 +13,20 @@ import { formatScore, MATCH_STATUS_LABELS, MATCH_STATUS_SEVERITY } from '@/lib/m
 import { formatDateTime } from '@/lib/tournament-labels';
 import { Board, BoardTeam } from '@/types/sports';
 import BoardField, { SIDE_COLORS } from '../../components/BoardField';
-import { BOARD_REFRESH_MS, useBoard } from '../../hooks/useBoard';
+import { BoardSocketStatus } from '@/lib/board-socket';
+import { useBoard } from '../../hooks/useBoard';
 
 interface BoardPageProps {
     params: { id: string };
 }
+
+const SOCKET_STATUS_LABELS: Record<BoardSocketStatus, { label: string; severity: 'success' | 'info' | 'warning' | 'danger' }> = {
+    connected: { label: 'En vivo', severity: 'success' },
+    connecting: { label: 'Conectando…', severity: 'info' },
+    reconnecting: { label: 'Reconectando…', severity: 'warning' },
+    unauthorized: { label: 'Sin autorización', severity: 'danger' },
+    error: { label: 'Error de conexión', severity: 'danger' }
+};
 
 // HU-GC-09: seguimiento espacial de un partido en la pizarra.
 export default function BoardPage({ params }: BoardPageProps) {
@@ -32,18 +39,13 @@ export default function BoardPage({ params }: BoardPageProps) {
 
 function BoardContent({ matchId }: { matchId: number }) {
     const router = useRouter();
-    const [autoRefresh, setAutoRefresh] = useState(true);
-    const { match, board, loading, error, lastUpdate, live, refresh } = useBoard(matchId, autoRefresh);
+    const { match, board, loading, error, lastUpdate, live, socketStatus, refresh } = useBoard(matchId);
 
     const title = match ? `${match.homeTeam.name} vs ${match.awayTeam.name}` : 'Pizarra del partido';
 
     const actions = (
         <div className="flex flex-wrap align-items-center gap-3">
             <Button label="Volver a partidos" icon="pi pi-arrow-left" text onClick={() => router.push('/partidos')} />
-            <div className="flex align-items-center gap-2">
-                <InputSwitch inputId="board-auto" checked={autoRefresh} onChange={(event) => setAutoRefresh(Boolean(event.value))} disabled={!live} />
-                <label htmlFor="board-auto">Actualizar cada {BOARD_REFRESH_MS / 1000} s</label>
-            </div>
             <Button label="Actualizar" icon="pi pi-refresh" outlined onClick={() => void refresh()} />
         </div>
     );
@@ -72,6 +74,7 @@ function BoardContent({ matchId }: { matchId: number }) {
                                 </div>
                                 <div className="flex align-items-center gap-2">
                                     <Tag value={MATCH_STATUS_LABELS[board.status]} severity={MATCH_STATUS_SEVERITY[board.status]} />
+                                    {live && <Tag value={SOCKET_STATUS_LABELS[socketStatus].label} severity={SOCKET_STATUS_LABELS[socketStatus].severity} />}
                                     {lastUpdate && <span className="text-600 text-sm">Actualizado {lastUpdate.toLocaleTimeString('es-CO')}</span>}
                                 </div>
                             </div>
@@ -84,7 +87,7 @@ function BoardContent({ matchId }: { matchId: number }) {
                                 />
                             )}
                             {live && !board.ball.location && board.players.every((player) => !player.location) && (
-                                <Message severity="warn" text="Aún no hay posiciones registradas. Inicia el simulador: npm run simulate:positions -- <id del partido>" className="w-full mb-3" />
+                                <Message severity="warn" text={`Aún no hay posiciones registradas. Inicia el simulador desde FAC-ms_sports/scripts/simulator: python simulate_positions.py ${matchId}`} className="w-full mb-3" />
                             )}
 
                             <BoardField board={board} />
