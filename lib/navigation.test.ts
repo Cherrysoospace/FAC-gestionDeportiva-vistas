@@ -63,6 +63,15 @@ describe('getAllowedModules', () => {
         expect(allowed.map((module) => module.to)).not.toContain('/aficionados');
     });
 
+    it('muestra Chat junto al módulo de hinchas con GET /gestion-deportiva/me/conversations', () => {
+        const allowed = getAllowedModules(
+            (url, method) =>
+                method === 'GET' && ['/gestion-deportiva/me/fan', '/gestion-deportiva/me/favorite-teams', '/gestion-deportiva/me/conversations'].includes(url)
+        );
+
+        expect(allowed.map((module) => module.to)).toEqual(['/mi-aficionado', '/equipos-favoritos', '/chat', '/completar-perfil', '/perfil']);
+    });
+
     it('muestra Mi perfil de jugador al Jugador sin mostrar Jugadores', () => {
         const allowed = getAllowedModules((url, method) => method === 'GET' && url === '/gestion-deportiva/me/player');
 

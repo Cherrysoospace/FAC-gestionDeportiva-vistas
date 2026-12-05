@@ -1,5 +1,5 @@
 import { io as defaultIo } from 'socket.io-client';
-import { SPORTS_API_URL } from './sports-api';
+import { SportsSocketConnectOptions, sportsSocketOptions, sportsSocketOrigin } from './sports-socket';
 import { Board } from '@/types/sports';
 
 export type BoardSocketStatus = 'connecting' | 'connected' | 'reconnecting' | 'unauthorized' | 'error';
@@ -31,11 +31,10 @@ export interface BoardSocketLike {
     };
 }
 
-export interface BoardSocketConnectOptions {
-    // Se evalúa en cada intento de conexión/reconexión para usar el token vigente
-    auth: (callback: (data: { token: string }) => void) => void;
-    transports: string[];
-}
+export type BoardSocketConnectOptions = SportsSocketConnectOptions;
+
+// Se mantiene la exportación para quienes ya la importaban desde aquí.
+export { sportsSocketOrigin };
 
 export type SocketFactory = (url: string, options: BoardSocketConnectOptions) => BoardSocketLike;
 
@@ -48,11 +47,6 @@ export interface BoardSocketOptions {
     onStatus: (status: BoardSocketStatus) => void;
 }
 
-// Origen de ms-sports (sin el prefijo /gestion-deportiva) donde vive el socket.
-export function sportsSocketOrigin(apiUrl: string = SPORTS_API_URL): string {
-    return new URL(apiUrl).origin;
-}
-
 /**
  * Conecta con el namespace de posiciones, se une al partido (también tras cada
  * reconexión) y entrega cada `board_updated`. Devuelve la función de limpieza.
@@ -63,10 +57,7 @@ export function connectBoardSocket(options: BoardSocketOptions, factory: SocketF
         onStatus('unauthorized');
         return () => undefined;
     }
-    const socket = factory(`${sportsSocketOrigin()}${BOARD_NAMESPACE}`, {
-        auth: (callback) => callback({ token: getToken() ?? '' }),
-        transports: ['websocket']
-    });
+    const socket = factory(`${sportsSocketOrigin()}${BOARD_NAMESPACE}`, sportsSocketOptions(getToken));
     let unauthorized = false;
 
     onStatus('connecting');

@@ -1419,3 +1419,59 @@ export interface TournamentDevelopment {
     // En el orden de la competencia (phase_order)
     phases: DevelopmentPhase[];
 }
+
+// ---- Chat entre usuarios, HU-GH-01 (chat/dto/chat-response.dto.ts) ----
+// Fuera del diagrama de clases: requisito aparte del profesor.
+
+export type ChatParticipantType = 'FAN' | 'PLAYER' | 'FAN_AND_PLAYER';
+
+export interface ChatParticipant {
+    userId: number;
+    fullName: string;
+    email: string | null;
+    // null si el usuario ya no tiene perfil de hincha ni de jugador
+    type: ChatParticipantType | null;
+    typeLabel: string;
+}
+
+export interface RecipientPreview extends ChatParticipant {
+    // Conversación existente con ese destinatario (criterio 7)
+    conversationId: number | null;
+}
+
+export interface ChatMessage {
+    id: number;
+    conversationId: number;
+    senderUserId: number;
+    content: string;
+    // Fecha y hora ISO
+    sentAt: string;
+    readAt: string | null;
+}
+
+export interface ChatConversation {
+    id: number;
+    participant: ChatParticipant;
+    lastMessage: ChatMessage | null;
+    unreadCount: number;
+    lastMessageAt: string | null;
+    createdAt: string;
+}
+
+export interface StartConversationResponse extends ChatConversation {
+    // false si se continúa una conversación existente
+    created: boolean;
+}
+
+export interface SentMessageResponse {
+    message: ChatMessage;
+    // false: el destinatario no está conectado (criterio 5)
+    recipientOnline: boolean;
+}
+
+export interface ReadReceipt {
+    conversationId: number;
+    readerUserId: number;
+    readAt: string;
+    updatedCount: number;
+}

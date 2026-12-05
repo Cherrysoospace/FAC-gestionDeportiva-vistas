@@ -2,6 +2,7 @@ import { EndpointRequirement } from '@/types/security';
 import { PERMISSIONS_VIEW_ENDPOINTS, ROLE_PERMISSIONS_VIEW_ENDPOINTS, ROLES_VIEW_ENDPOINTS, USERS_VIEW_ENDPOINTS } from './security-constants';
 import { BALLS_VIEW_ENDPOINTS } from './ball-constants';
 import { BETS_VIEW_ENDPOINTS, MY_BETS_VIEW_ENDPOINTS } from './bet-constants';
+import { CHAT_VIEW_ENDPOINTS } from './chat-constants';
 import { FANS_VIEW_ENDPOINTS, MY_FAN_VIEW_ENDPOINTS, MY_FAVORITE_TEAMS_VIEW_ENDPOINTS } from './fan-constants';
 import { MATCHES_VIEW_ENDPOINTS } from './match-constants';
 import { MY_PAYMENT_METHODS_VIEW_ENDPOINTS, PAYMENT_METHODS_VIEW_ENDPOINTS } from './payment-method-constants';
@@ -153,6 +154,15 @@ export const APP_MODULES: AppModule[] = [
         to: '/equipos-favoritos',
         section: 'Gestión deportiva',
         requiredEndpoints: MY_FAVORITE_TEAMS_VIEW_ENDPOINTS
+    },
+    {
+        // HU-GH-01 criterio 2: el chat se abre desde el módulo de hinchas
+        label: 'Chat',
+        description: 'Conversa en tiempo real con otros hinchas y jugadores usando su correo.',
+        icon: 'pi-comments',
+        to: '/chat',
+        section: 'Gestión deportiva',
+        requiredEndpoints: CHAT_VIEW_ENDPOINTS
     },
     {
         label: 'Métodos de pago',

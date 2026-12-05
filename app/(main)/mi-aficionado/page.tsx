@@ -8,6 +8,7 @@ import { Message } from 'primereact/message';
 import { Skeleton } from 'primereact/skeleton';
 import { Tag } from 'primereact/tag';
 import { Toast } from 'primereact/toast';
+import { useRouter } from 'next/navigation';
 import ActiveTag from '@/components/ui/ActiveTag';
 import EmptyState from '@/components/ui/EmptyState';
 import PageHeader from '@/components/ui/PageHeader';
@@ -29,6 +30,7 @@ import {
     validateMyFanForm
 } from '@/lib/fan-form';
 import { resolveLinkedDocumentField } from '@/lib/linked-profile';
+import { CHAT_VIEW_ENDPOINTS } from '@/lib/chat-constants';
 import { TEAM_DETAIL_ENDPOINTS, TEAMS_VIEW_ENDPOINTS } from '@/lib/team-constants';
 import { formatDateTime } from '@/lib/tournament-labels';
 import { ActionResult } from '@/types/action';
@@ -49,6 +51,7 @@ export default function MyFanProfilePage() {
 function MyFanProfileContent() {
     const toast = useRef<Toast>(null);
     const { user, hasPermissionUrl } = useAuth();
+    const router = useRouter();
 
     const can = (...endpoints: EndpointRequirement[]) => endpoints.every((endpoint) => hasPermissionUrl(endpoint.url, endpoint.method));
     const canRegister = can(MY_FAN_REGISTER_ENDPOINT);
@@ -58,6 +61,8 @@ function MyFanProfileContent() {
     const canRemoveFavorite = can(MY_FAVORITE_TEAM_REMOVE_ENDPOINT);
     const canLoadTeams = can(...TEAMS_VIEW_ENDPOINTS);
     const canViewTeamDetail = can(...TEAM_DETAIL_ENDPOINTS);
+    // HU-GH-01 criterio 2: desde el módulo de hinchas se accede al chat
+    const canOpenChat = can(...CHAT_VIEW_ENDPOINTS);
 
     const {
         fan,
@@ -155,6 +160,7 @@ function MyFanProfileContent() {
                 title="Mi perfil de aficionado"
                 subtitle="Completa o actualiza tu ficha personal de aficionado para comprar boletos, apostar y seguir equipos."
                 breadcrumb={[{ label: 'Inicio', href: '/' }, { label: 'Mi perfil de aficionado' }]}
+                actions={canOpenChat ? <Button label="Chat" icon="pi pi-comments" onClick={() => router.push('/chat')} /> : undefined}
             />
 
             {profileError && (
