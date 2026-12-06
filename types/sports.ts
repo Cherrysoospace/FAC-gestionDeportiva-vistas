@@ -1432,6 +1432,8 @@ export interface ChatParticipant {
     // null si el usuario ya no tiene perfil de hincha ni de jugador
     type: ChatParticipantType | null;
     typeLabel: string;
+    // Foto de perfil de ms_security (relativa /api/profile/photos/... o absoluta); null → iniciales
+    photoUrl: string | null;
 }
 
 export interface RecipientPreview extends ChatParticipant {

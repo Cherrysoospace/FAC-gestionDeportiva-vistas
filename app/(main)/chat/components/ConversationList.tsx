@@ -1,12 +1,11 @@
-import { Avatar } from 'primereact/avatar';
 import { Badge } from 'primereact/badge';
 import { Button } from 'primereact/button';
 import { Skeleton } from 'primereact/skeleton';
 import EmptyState from '@/components/ui/EmptyState';
 import SearchInput from '@/components/ui/SearchInput';
 import { conversationTimeLabel } from '@/lib/chat-state';
-import { getInitials } from '@/lib/format';
 import { ChatConversation } from '@/types/sports';
+import ParticipantAvatar from './ParticipantAvatar';
 import ParticipantTag from './ParticipantTag';
 
 interface ConversationListProps {
@@ -51,7 +50,7 @@ export default function ConversationList({ conversations, activeId, myUserId, lo
                                     className={`w-full flex align-items-center gap-3 p-2 border-round cursor-pointer text-left border-none ${active ? 'surface-hover border-left-3 border-primary' : 'surface-card hover:surface-hover'}`}
                                     style={{ font: 'inherit', color: 'inherit' }}
                                 >
-                                    <Avatar label={getInitials(conversation.participant.fullName)} shape="circle" size="large" />
+                                    <ParticipantAvatar fullName={conversation.participant.fullName} photoUrl={conversation.participant.photoUrl} size="large" />
                                     <div className="flex-1 overflow-hidden">
                                         <div className="flex align-items-center justify-content-between gap-2">
                                             <span className="flex align-items-center gap-2 overflow-hidden">

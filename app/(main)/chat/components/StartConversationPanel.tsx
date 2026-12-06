@@ -1,13 +1,12 @@
 import { FormEvent, forwardRef, useState } from 'react';
-import { Avatar } from 'primereact/avatar';
 import { Button } from 'primereact/button';
 import { InputText } from 'primereact/inputtext';
 import { Message } from 'primereact/message';
 import { CHAT_PRIVACY_NOTE } from '@/lib/chat-constants';
 import { validateRecipientEmail } from '@/lib/chat-form';
 import { normalizeEmail } from '@/lib/email';
-import { getInitials } from '@/lib/format';
 import { RecipientPreview } from '@/types/sports';
+import ParticipantAvatar from './ParticipantAvatar';
 import ParticipantTag from './ParticipantTag';
 
 interface StartConversationPanelProps {
@@ -90,7 +89,7 @@ const StartConversationPanel = forwardRef<HTMLInputElement, StartConversationPan
 
                 {recipient && (
                     <div className="flex align-items-center gap-3 p-3 mb-3 border-1 surface-border border-round" aria-label="Destinatario">
-                        <Avatar label={getInitials(recipient.fullName)} shape="circle" size="large" />
+                        <ParticipantAvatar fullName={recipient.fullName} photoUrl={recipient.photoUrl} size="large" />
                         <div className="flex flex-column gap-1">
                             <span className="font-semibold">{recipient.fullName}</span>
                             <span>

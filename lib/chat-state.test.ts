@@ -15,7 +15,7 @@ const message = (id: number, conversationId: number, senderUserId: number, sentA
 
 const conversation = (id: number, otherUserId: number, lastMessageAt: string | null, unreadCount = 0, fullName = `Usuario ${otherUserId}`): ChatConversation => ({
     id,
-    participant: { userId: otherUserId, fullName, email: `u${otherUserId}@x.com`, type: 'FAN', typeLabel: 'Hincha' },
+    participant: { userId: otherUserId, fullName, email: `u${otherUserId}@x.com`, type: 'FAN', typeLabel: 'Hincha', photoUrl: null },
     lastMessage: null,
     unreadCount,
     lastMessageAt,
@@ -84,6 +84,12 @@ describe('chatReducer', () => {
         const state = chatReducer(loaded(), { type: 'conversationOpened', conversation: conversation(3, 40, '2026-12-05T14:00:00.000Z', 5) });
         expect(state.activeId).toBe(3);
         expect(state.conversations[0]).toMatchObject({ id: 3, unreadCount: 0 });
+    });
+
+    it('conserva la foto de perfil del participante al abrir la conversación', () => {
+        const withPhoto = { ...conversation(4, 50, null), participant: { ...conversation(4, 50, null).participant, photoUrl: '/api/profile/photos/cincuenta.png' } };
+        const state = chatReducer(loaded(), { type: 'conversationOpened', conversation: withPhoto });
+        expect(state.conversations.find((c) => c.id === 4)?.participant.photoUrl).toBe('/api/profile/photos/cincuenta.png');
     });
 
     it('presencia en vivo y estado inicial', () => {

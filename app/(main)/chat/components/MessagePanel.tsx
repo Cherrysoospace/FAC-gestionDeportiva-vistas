@@ -1,5 +1,4 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react';
-import { Avatar } from 'primereact/avatar';
 import { Button } from 'primereact/button';
 import { InputTextarea } from 'primereact/inputtextarea';
 import { Message } from 'primereact/message';
@@ -8,8 +7,8 @@ import EmptyState from '@/components/ui/EmptyState';
 import { CHAT_MAX_MESSAGE_LENGTH } from '@/lib/chat-constants';
 import { validateChatMessage } from '@/lib/chat-form';
 import { groupMessagesByDay, messageTime } from '@/lib/chat-state';
-import { getInitials } from '@/lib/format';
 import { ChatConversation, ChatMessage } from '@/types/sports';
+import ParticipantAvatar from './ParticipantAvatar';
 import ParticipantTag from './ParticipantTag';
 
 interface MessagePanelProps {
@@ -77,7 +76,7 @@ export default function MessagePanel({ conversation, messages, myUserId, online,
     return (
         <div className="card h-full flex flex-column mb-0">
             <div className="flex align-items-center gap-3 pb-3 border-bottom-1 surface-border">
-                <Avatar label={getInitials(participant.fullName)} shape="circle" size="large" />
+                <ParticipantAvatar fullName={participant.fullName} photoUrl={participant.photoUrl} size="large" />
                 <div className="flex flex-column gap-1">
                     <span className="flex align-items-center gap-2">
                         <span className="font-semibold text-lg">{participant.fullName}</span>
@@ -107,7 +106,7 @@ export default function MessagePanel({ conversation, messages, myUserId, online,
                             const mine = message.senderUserId === myUserId;
                             return (
                                 <div key={message.id} className={`flex align-items-end gap-2 mb-2 ${mine ? 'justify-content-end' : ''}`}>
-                                    {!mine && <Avatar label={getInitials(participant.fullName)} shape="circle" />}
+                                    {!mine && <ParticipantAvatar fullName={participant.fullName} photoUrl={participant.photoUrl} />}
                                     <div
                                         className={`px-3 py-2 border-round-xl ${mine ? 'bg-primary' : 'surface-200 text-900'}`}
                                         style={{ maxWidth: '75%', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
